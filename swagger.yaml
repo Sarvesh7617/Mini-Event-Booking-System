@@ -1,0 +1,353 @@
+openapi: 3.0.3
+info:
+  title: Mini Event Booking System API
+  version: 1.0.0
+  description: REST API for event booking, user bookings, and attendance.
+servers:
+  - url: http://localhost:3000
+    description: Local server (change as needed)
+
+components:
+  schemas:
+    Event:
+      type: object
+      required:
+        - title
+        - event_date
+        - total_capacity
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        event_date:
+          type: string
+          format: date-time
+        total_capacity:
+          type: integer
+        remaining_tickets:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    EventResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/Event"
+            - type: object
+              properties:
+                eventId:
+                  type: integer
+
+    Booking:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        event_id:
+          type: integer
+        booking_code:
+          type: string
+          example: ABCD1234
+        booking_date:
+          type: string
+          format: date-time
+
+    UserBookingsResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              booking_code:
+                type: string
+              booking_date:
+                type: string
+                format: date-time
+              event_id:
+                type: integer
+              title:
+                type: string
+              event_date:
+                type: string
+                format: date-time
+              total_capacity:
+                type: integer
+              remaining_tickets:
+                type: integer
+
+    AttendanceRequest:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          example: ABCD1234
+
+    AttendanceResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            booking_id:
+              type: integer
+            booking_code:
+              type: string
+            message:
+              type: string
+
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        error:
+          type: string
+
+  securitySchemes:
+    # Optional: auth scheme if you add later
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+
+paths:
+  /api/v1/events:
+    get:
+      summary: Get all upcoming events
+      operationId: getAllEvents
+      tags:
+        - Events
+      responses:
+        "200":
+          description: List of upcoming events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    post:
+      summary: Create a new event
+      operationId: createEvent
+      tags:
+        - Events
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - event_date
+                - total_capacity
+              properties:
+                title:
+                  type: string
+                  example: Music Concert
+                description:
+                  type: string
+                  example: Live music event
+                event_date:
+                  type: string
+                  format: date-time
+                  example: "2026-04-10T18:00:00Z"
+                total_capacity:
+                  type: integer
+                  example: 100
+      responses:
+        "201":
+          description: Event created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+        "400":
+          description: Title, event_date, or total_capacity missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/events/{id}/attendance:
+    post:
+      summary: Mark attendance using booking code for an event
+      operationId: markAttendance
+      tags:
+        - Events
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Event ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceRequest"
+      responses:
+        "200":
+          description: Attendance marked successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceResponse"
+        "400":
+          description: Booking code missing or already attended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No booking found with this code and event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/bookings:
+    post:
+      summary: Book a ticket for a user
+      operationId: bookTicket
+      tags:
+        - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_id
+                - event_id
+              properties:
+                user_id:
+                  type: integer
+                  example: 1
+                event_id:
+                  type: integer
+                  example: 1
+      responses:
+        "201":
+          description: Ticket booked successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      booking_id:
+                        type: integer
+                      booking_code:
+                        type: string
+        "400":
+          description: user_id or event_id missing, or no tickets available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/bookings/users/{id}:
+    get:
+      summary: Get all bookings of a user
+      operationId: getUserBookings
+      tags:
+        - Bookings
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: User ID
+      responses:
+        "200":
+          description: List of user's bookings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBookingsResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
